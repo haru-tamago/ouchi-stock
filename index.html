@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>おうちストック＆買い出しチェック</title>
+  <style>
+    /* =====================================================================
+       ベーススタイル・デザイン変数（温かみのある配色・完全自己完結）
+       ===================================================================== */
+    :root {
+      --bg-outer: #F3ECE1;
+      --bg-app: #FDFBF7;
+      --bg-card: #FFFFFF;
+      --bg-soft: #F7F1E7;
+      --text-main: #4A3F35;
+      --text-muted: #847566;
+      --border-warm: #E9DFD1;
+      --accent: #E07A5F;
+      --accent-hover: #CF694E;
+      --accent-soft: #FCECE7;
+
+      /* ステータスカラー */
+      --have-bg: #E6F4EA;
+      --have-text: #1E7E34;
+      --have-border: #C3E6CB;
+
+      --low-bg: #FEF3C7;
+      --low-text: #B45309;
+      --low-border: #FDE68A;
+
+      --buy-bg: #FEE2E2;
+      --buy-text: #DC2626;
+      --buy-border: #FECACA;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      background-color: var(--bg-outer);
+      color: var(--text-main);
+      font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* アプリ全体コンテナ（スマホ縦画面最適化） */
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100vh;
+      margin: 0 auto;
+      background-color: var(--bg-app);
+      box-shadow: 0 0 24px rgba(74, 63, 53, 0.08);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* =====================================================================
+       上部固定ヘッダー＆3タブナビゲーション
+       ===================================================================== */
+    .sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background-color: rgba(253, 251, 247, 0.97);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-warm);
+      padding: 12px 12px 10px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding: 0 2px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-sub {
+      margin: 0;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    /* 3タブバー */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      background-color: var(--bg-soft);
+      padding: 4px;
+      border-radius: 14px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      min-height: 44px;
+      padding: 6px 4px;
+      border-radius: 11px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+      position: relative;
+      white-space: nowrap;
+    }
+
+    .tab-btn:active {
+      transform: scale(0.96);
+    }
+
+    .tab-btn.active {
+      background-color: var(--bg-card);
+      color: var(--accent);
+      box-shadow: 0 2px 6px rgba(74, 63, 53, 0.08);
+    }
+
+    .tab-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background-color: var(--buy-text);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .tab-badge.hidden {
+      display: none;
+    }
+
+    /* =====================================================================
+       メインコンテンツ
+       ===================================================================== */
+    .main-content {
+      flex: 1;
+      padding: 14px 12px 36px;
+      width: 100%;
+    }
+
+    /* 新規アイテム追加フォーム（375pxでも絶対にはみ出さない設計） */
+    .add-section {
+      margin-bottom: 16px;
+      width: 100%;
+    }
+
+    .add-form {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-warm);
+      border-radius: 16px;
+      padding: 6px;
+      box-shadow: 0 2px 8px rgba(74, 63, 53, 0.04);
+    }
+
+    .add-input {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      height: 44px;
+      border: none;
+      background: transparent;
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 16px; /* iOSの自動ズーム防止のため16px必須 */
+      font-weight: 700;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .add-input::placeholder {
+      color: #B2A596;
+      font-weight: 500;
+    }
+
+    .add-btn {
+      flex-shrink: 0;
+      white-space: nowrap;
+      height: 44px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 12px;
+      background-color: var(--accent);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .add-btn:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .add-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* 買い物メモコピーエリア */
+    .shopping-actions {
+      margin-bottom: 16px;
+    }
+
+    .copy-btn {
+      width: 100%;
+      min-height: 54px;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 16px;
+      background-color: var(--accent);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 12px rgba(224, 122, 95, 0.28);
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .copy-btn:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .copy-btn:active {
+      transform: scale(0.97);
+    }
+
+    .copy-hint {
+      margin: 8px 0 0;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    /* 手動コピーフォールバックパネル */
+    .manual-copy-box {
+      margin-top: 12px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-warm);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .manual-copy-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .manual-copy-close {
+      border: none;
+      background: var(--bg-soft);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .manual-copy-textarea {
+      width: 100%;
+      min-height: 110px;
+      padding: 10px;
+      border: 1px solid var(--border-warm);
+      border-radius: 10px;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 15px;
+      line-height: 1.5;
+      resize: vertical;
+    }
+
+    /* アイテムリスト */
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .item-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-warm);
+      border-radius: 16px;
+      padding: 10px 10px 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 2px 6px rgba(74, 63, 53, 0.03);
+      width: 100%;
+    }
+
+    .item-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .item-category-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      background-color: var(--bg-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 3px;
+    }
+
+    .item-name {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-main);
+      word-break: break-word;
+      line-height: 1.35;
+    }
+
+    .item-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* 3段階ステータスボタン（片手で押しやすいサイズ） */
+    .status-btn {
+      appearance: none;
+      min-width: 120px;
+      min-height: 46px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1.5px solid transparent;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+
+    .status-btn:active {
+      transform: scale(0.95);
+    }
+
+    .status-have {
+      background-color: var(--have-bg);
+      color: var(--have-text);
+      border-color: var(--have-border);
+    }
+
+    .status-low {
+      background-color: var(--low-bg);
+      color: var(--low-text);
+      border-color: var(--low-border);
+    }
+
+    .status-buy {
+      background-color: var(--buy-bg);
+      color: var(--buy-text);
+      border-color: var(--buy-border);
+    }
+
+    /* 買った！ボタン */
+    .bought-btn {
+      appearance: none;
+      min-height: 46px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--have-border);
+      background-color: var(--have-bg);
+      color: var(--have-text);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.1s ease;
+    }
+
+    .bought-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* 削除（ゴミ箱）ボタン */
+    .delete-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #BEB0A0;
+      width: 44px;
+      height: 46px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .delete-btn:hover {
+      color: var(--buy-text);
+      background-color: #FEF2F2;
+    }
+
+    .delete-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* 空状態表示 */
+    .empty-state {
+      text-align: center;
+      padding: 48px 16px;
+    }
+
+    .empty-icon {
+      font-size: 44px;
+      line-height: 1;
+      margin-bottom: 12px;
+    }
+
+    .empty-title {
+      margin: 0 0 6px;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .empty-desc {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    /* 汎用非表示クラス */
+    .hidden {
+      display: none !important;
+    }
+
+    /* =====================================================================
+       カスタム確認モーダル（window.confirm不使用）
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background-color: rgba(45, 36, 28, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      background-color: var(--bg-card);
+      border-radius: 20px;
+      padding: 22px 18px 18px;
+      box-shadow: 0 16px 36px rgba(45, 36, 28, 0.22);
+      text-align: center;
+    }
+
+    .modal-title {
+      margin: 0 0 8px;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .modal-message {
+      margin: 0 0 20px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-muted);
+      word-break: break-word;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .modal-btn {
+      appearance: none;
+      border: none;
+      min-height: 46px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+
+    .modal-btn:active {
+      transform: scale(0.96);
+    }
+
+    .modal-btn-cancel {
+      background-color: var(--bg-soft);
+      color: var(--text-main);
+    }
+
+    .modal-btn-danger {
+      background-color: var(--buy-text);
+      color: #FFFFFF;
+    }
+
+    /* =====================================================================
+       トースト通知（元に戻すボタン付き）
+       ===================================================================== */
+    .toast-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      z-index: 50;
+      width: calc(100% - 24px);
+      max-width: 440px;
+      pointer-events: none;
+    }
+
+    .toast-box {
+      pointer-events: auto;
+      background-color: var(--text-main);
+      color: #FFFFFF;
+      padding: 12px 14px;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(45, 36, 28, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      animation: toastSlideUp 0.2s ease-out;
+    }
+
+    .toast-text {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .toast-undo-btn {
+      appearance: none;
+      border: none;
+      background-color: var(--accent);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    @keyframes toastSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 上部固定ヘッダー＋3タブ -->
+    <header class="sticky-header">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10.5L12 3l9 7.5"></path>
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">おうちストック</h1>
+            <p id="headerSubtitle" class="header-sub">ボタンを1タップで在庫を切り替え</p>
+          </div>
+        </div>
+      </div>
+
+      <nav class="tab-bar" aria-label="カテゴリ切り替え">
+        <button id="tab-fridge" type="button" class="tab-btn active" data-tab="fridge">
+          <span>冷蔵庫</span>
+        </button>
+        <button id="tab-daily" type="button" class="tab-btn" data-tab="daily">
+          <span>日用品</span>
+        </button>
+        <button id="tab-shopping" type="button" class="tab-btn" data-tab="shopping">
+          <span>買うもの一覧</span>
+          <span id="tabBuyBadge" class="tab-badge hidden">0</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="main-content">
+      <!-- 新規アイテム追加フォーム（冷蔵庫・日用品タブのみ表示） -->
+      <section id="addItemSection" class="add-section">
+        <form id="addItemForm" class="add-form" novalidate>
+          <input
+            id="newItemInput"
+            type="text"
+            class="add-input"
+            placeholder="冷蔵庫のアイテムを追加..."
+            maxlength="30"
+            autocomplete="off"
+            aria-label="新しいアイテム名"
+          >
+          <button type="submit" class="add-btn">＋ 追加</button>
+        </form>
+      </section>
+
+      <!-- 買い物メモコピーエリア（買うもの一覧タブのみ表示） -->
+      <section id="shoppingHeaderSection" class="shopping-actions hidden">
+        <button id="copyMemoBtn" type="button" class="copy-btn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span>買い物メモをコピー</span>
+        </button>
+        <p class="copy-hint">LINEやメモアプリにそのまま貼り付けできます</p>
+
+        <!-- 自動コピーがブロックされた環境向けの手動コピーパネル -->
+        <div id="manualCopyBox" class="manual-copy-box hidden">
+          <div class="manual-copy-header">
+            <span>下のメモを長押ししてコピーしてください</span>
+            <button id="manualCopyCloseBtn" type="button" class="manual-copy-close">閉じる</button>
+          </div>
+          <textarea id="manualCopyTextarea" class="manual-copy-textarea" readonly></textarea>
+        </div>
+      </section>
+
+      <!-- アイテムリスト -->
+      <section id="itemList" class="item-list" aria-live="polite"></section>
+
+      <!-- 空状態 -->
+      <section id="emptyState" class="empty-state hidden">
+        <div id="emptyIcon" class="empty-icon" aria-hidden="true">✨</div>
+        <p id="emptyTitle" class="empty-title">いま買うものはありません</p>
+        <p id="emptyDesc" class="empty-desc">「買う！」にしたアイテムがここに集まります</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- 削除確認カスタムモーダル -->
+  <div id="deleteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal-card">
+      <h2 id="deleteModalTitle" class="modal-title">アイテムを削除</h2>
+      <p id="deleteModalMessage" class="modal-message">このアイテムを削除しますか？</p>
+      <div class="modal-actions">
+        <button id="cancelDeleteBtn" type="button" class="modal-btn modal-btn-cancel">キャンセル</button>
+        <button id="confirmDeleteBtn" type="button" class="modal-btn modal-btn-danger">削除する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toastContainer" class="toast-wrap hidden" role="status" aria-live="polite">
+    <div class="toast-box">
+      <span id="toastMessage" class="toast-text"></span>
+      <button id="toastUndoBtn" type="button" class="toast-undo-btn hidden">元に戻す</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =====================================================================
+      // 定数・初期データ
+      // =====================================================================
+      var STORAGE_KEY = 'ouchi_stock_check_v2';
+      var STATUS_ORDER = ['have', 'low', 'buy'];
+
+      var STATUS_META = {
+        have: { label: 'ある', className: 'status-have' },
+        low: { label: 'もうすぐ切れる', className: 'status-low' },
+        buy: { label: '買う！', className: 'status-buy' }
+      };
+
+      var DEFAULT_ITEMS = [
+        // 冷蔵庫（7個）
+        { id: 'f1', name: '牛乳', category: 'fridge', status: 'have' },
+        { id: 'f2', name: '卵', category: 'fridge', status: 'have' },
+        { id: 'f3', name: '納豆', category: 'fridge', status: 'have' },
+        { id: 'f4', name: '食パン', category: 'fridge', status: 'have' },
+        { id: 'f5', name: 'ヨーグルト', category: 'fridge', status: 'have' },
+        { id: 'f6', name: '豆腐', category: 'fridge', status: 'have' },
+        { id: 'f7', name: 'バター', category: 'fridge', status: 'have' },
+        // 日用品（7個）
+        { id: 'd1', name: 'ティッシュ', category: 'daily', status: 'have' },
+        { id: 'd2', name: 'トイレットペーパー', category: 'daily', status: 'have' },
+        { id: 'd3', name: '食器用洗剤', category: 'daily', status: 'have' },
+        { id: 'd4', name: '洗濯洗剤', category: 'daily', status: 'have' },
+        { id: 'd5', name: 'ゴミ袋', category: 'daily', status: 'have' },
+        { id: 'd6', name: 'ラップ', category: 'daily', status: 'have' },
+        { id: 'd7', name: 'ハンドソープ', category: 'daily', status: 'have' }
+      ];
+
+      // =====================================================================
+      // 状態変数
+      // =====================================================================
+      var items = [];
+      var currentTab = 'fridge';
+      var pendingDeleteId = null;
+      var lastDeleted = null; // { item, index }
+      var toastTimer = null;
+
+      // =====================================================================
+      // DOM参照ヘルパー
+      // =====================================================================
+      function $(id) {
+        return document.getElementById(id);
+      }
+
+      // =====================================================================
+      // localStorage の安全な読み書き（制限環境でもエラーを出さない）
+      // =====================================================================
+      function cloneDefaults() {
+        return DEFAULT_ITEMS.map(function (it) {
+          return { id: it.id, name: it.name, category: it.category, status: it.status };
+        });
+      }
+
+      function loadItems() {
+        try {
+          if (typeof window.localStorage !== 'undefined') {
+            var raw = window.localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (Array.isArray(parsed)) {
+                items = parsed.filter(function (it) {
+                  return it && typeof it.id === 'string' && typeof it.name === 'string';
+                }).map(function (it) {
+                  return {
+                    id: it.id,
+                    name: it.name,
+                    category: it.category === 'daily' ? 'daily' : 'fridge',
+                    status: STATUS_ORDER.indexOf(it.status) !== -1 ? it.status : 'have'
+                  };
+                });
+                return;
+              }
+            }
+          }
+        } catch (e) {
+          // サンドボックスやプライベートブラウズ等でアクセス不可の場合はメモリ動作にフォールバック
+        }
+        items = cloneDefaults();
+        saveItems();
+      }
+
+      function saveItems() {
+        try {
+          if (typeof window.localStorage !== 'undefined') {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+          }
+        } catch (e) {
+          // 保存できない環境でもエラーにせず処理を継続
+        }
+      }
+
+      // =====================================================================
+      // URLクエリパラメータ（?buy=牛乳,卵）の安全な処理
+      // =====================================================================
+      function applyBuyQueryParam() {
+        try {
+          var search = window.location && window.location.search ? window.location.search : '';
+          if (!search || typeof URLSearchParams === 'undefined') {
+            return;
+          }
+          var params = new URLSearchParams(search);
+          var buyParam = params.get('buy');
+          if (!buyParam) {
+            return;
+          }
+
+          var names = buyParam.split(',').map(function (s) {
+            return s.trim();
+          }).filter(function (s) {
+            return s.length > 0;
+          });
+
+          if (names.length === 0) {
+            return;
+          }
+
+          var updatedNames = [];
+          names.forEach(function (name) {
+            var found = null;
+            for (var i = 0; i < items.length; i++) {
+              if (items[i].name === name) {
+                found = items[i];
+                break;
+              }
+            }
+            if (found) {
+              found.status = 'buy';
+            } else {
+              items.unshift({
+                id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                name: name,
+                category: 'fridge',
+                status: 'buy'
+              });
+            }
+            updatedNames.push(name);
+          });
+
+          saveItems();
+
+          // URLからbuyパラメータを安全に除去（iframe/srcdoc環境でのSecurityErrorを回避）
+          try {
+            params.delete('buy');
+            var nextQuery = params.toString();
+            var nextUrl = window.location.pathname + (nextQuery ? '?' + nextQuery : '') + (window.location.hash || '');
+            if (window.history && typeof window.history.replaceState === 'function') {
+              window.history.replaceState(null, '', nextUrl);
+            }
+          } catch (historyErr) {
+            // replaceStateが禁止されている環境では何もしない
+          }
+
+          showToast('「' + updatedNames.join('・') + '」を「買う！」にしました');
+        } catch (e) {
+          // クエリ処理の予期せぬエラーを握りつぶしてアプリ継続
+        }
+      }
+
+      // =====================================================================
+      // アイテム操作ロジック
+      // =====================================================================
+      function switchTab(tab) {
+        if (tab !== 'fridge' && tab !== 'daily' && tab !== 'shopping') {
+          return;
+        }
+        currentTab = tab;
+        hideManualCopyBox();
+        render();
+        try {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (e) {
+          window.scrollTo(0, 0);
+        }
+      }
+
+      function cycleStatus(itemId) {
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].id === itemId) {
+            var idx = STATUS_ORDER.indexOf(items[i].status);
+            items[i].status = STATUS_ORDER[(idx + 1) % STATUS_ORDER.length];
+            saveItems();
+            render();
+            return;
+          }
+        }
+      }
+
+      function markAsBought(itemId) {
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].id === itemId) {
+            items[i].status = 'have';
+            var name = items[i].name;
+            saveItems();
+            render();
+            showToast('「' + name + '」を「ある」に戻しました');
+            return;
+          }
+        }
+      }
+
+      function addItem(rawName) {
+        var name = (rawName || '').trim();
+        if (!name) {
+          return;
+        }
+        var newItem = {
+          id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          name: name,
+          category: currentTab === 'daily' ? 'daily' : 'fridge',
+          status: 'have'
+        };
+        items.unshift(newItem);
+        saveItems();
+        render();
+        showToast('「' + name + '」を追加しました');
+      }
+
+      function openDeleteModal(itemId) {
+        var target = null;
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].id === itemId) {
+            target = items[i];
+            break;
+          }
+        }
+        if (!target) {
+          return;
+        }
+        pendingDeleteId = target.id;
+        var msgEl = $('deleteModalMessage');
+        var modalEl = $('deleteModal');
+        if (msgEl) {
+          msgEl.textContent = '「' + target.name + '」を削除しますか？';
+        }
+        if (modalEl) {
+          modalEl.classList.remove('hidden');
+        }
+      }
+
+      function closeDeleteModal() {
+        pendingDeleteId = null;
+        var modalEl = $('deleteModal');
+        if (modalEl) {
+          modalEl.classList.add('hidden');
+        }
+      }
+
+      function executeDelete() {
+        if (!pendingDeleteId) {
+          closeDeleteModal();
+          return;
+        }
+        var targetIdx = -1;
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].id === pendingDeleteId) {
+            targetIdx = i;
+            break;
+          }
+        }
+        closeDeleteModal();
+        if (targetIdx === -1) {
+          return;
+        }
+        var removed = items.splice(targetIdx, 1)[0];
+        lastDeleted = { item: removed, index: targetIdx };
+        saveItems();
+        render();
+        showToast('「' + removed.name + '」を削除しました', true);
+      }
+
+      function undoDelete() {
+        if (!lastDeleted) {
+          return;
+        }
+        var insertAt = Math.min(lastDeleted.index, items.length);
+        items.splice(insertAt, 0, lastDeleted.item);
+        var restoredName = lastDeleted.item.name;
+        lastDeleted = null;
+        saveItems();
+        render();
+        showToast('「' + restoredName + '」を元に戻しました');
+      }
+
+      // =====================================================================
+      // 買い物メモの生成と安全なクリップボードコピー
+      // =====================================================================
+      function buildShoppingMemoText() {
+        var fridgeBuys = items.filter(function (it) { return it.status === 'buy' && it.category === 'fridge'; });
+        var dailyBuys = items.filter(function (it) { return it.status === 'buy' && it.category === 'daily'; });
+
+        var lines = ['【買い物メモ】'];
+        if (fridgeBuys.length > 0) {
+          lines.push('');
+          lines.push('■ 冷蔵庫');
+          fridgeBuys.forEach(function (it) {
+            lines.push('・' + it.name);
+          });
+        }
+        if (dailyBuys.length > 0) {
+          lines.push('');
+          lines.push('■ 日用品');
+          dailyBuys.forEach(function (it) {
+            lines.push('・' + it.name);
+          });
+        }
+        return lines.join('\n');
+      }
+
+      function showManualCopyBox(text) {
+        var box = $('manualCopyBox');
+        var ta = $('manualCopyTextarea');
+        if (box && ta) {
+          ta.value = text;
+          box.classList.remove('hidden');
+          try {
+            ta.focus();
+            ta.select();
+          } catch (e) {
+            // フォーカス不可環境では無視
+          }
+        }
+      }
+
+      function hideManualCopyBox() {
+        var box = $('manualCopyBox');
+        if (box) {
+          box.classList.add('hidden');
+        }
+      }
+
+      function fallbackCopyWithExecCommand(text) {
+        var ta = null;
+        try {
+          ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          ta.style.top = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          var ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return !!ok;
+        } catch (e) {
+          if (ta && ta.parentNode) {
+            ta.parentNode.removeChild(ta);
+          }
+          return false;
+        }
+      }
+
+      function copyShoppingMemo() {
+        var buyCount = items.filter(function (it) { return it.status === 'buy'; }).length;
+        if (buyCount === 0) {
+          showToast('コピーするアイテムがありません');
+          return;
+        }
+
+        var memoText = buildShoppingMemoText();
+
+        var onFailAll = function () {
+          showManualCopyBox(memoText);
+          showToast('自動コピーできなかったため、画面に表示しました');
+        };
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(memoText).then(function () {
+            hideManualCopyBox();
+            showToast('買い物メモをコピーしました！');
+          }).catch(function () {
+            if (fallbackCopyWithExecCommand(memoText)) {
+              hideManualCopyBox();
+              showToast('買い物メモをコピーしました！');
+            } else {
+              onFailAll();
+            }
+          });
+        } else {
+          if (fallbackCopyWithExecCommand(memoText)) {
+            hideManualCopyBox();
+            showToast('買い物メモをコピーしました！');
+          } else {
+            onFailAll();
+          }
+        }
+      }
+
+      // =====================================================================
+      // トースト通知
+      // =====================================================================
+      function showToast(message, allowUndo) {
+        var container = $('toastContainer');
+        var msgEl = $('toastMessage');
+        var undoBtn = $('toastUndoBtn');
+        if (!container || !msgEl || !undoBtn) {
+          return;
+        }
+
+        if (toastTimer) {
+          clearTimeout(toastTimer);
+          toastTimer = null;
+        }
+
+        msgEl.textContent = message;
+        if (allowUndo) {
+          undoBtn.classList.remove('hidden');
+        } else {
+          undoBtn.classList.add('hidden');
+        }
+
+        container.classList.add('hidden');
+        void container.offsetWidth;
+        container.classList.remove('hidden');
+
+        toastTimer = setTimeout(function () {
+          hideToast();
+        }, allowUndo ? 5000 : 3000);
+      }
+
+      function hideToast() {
+        var container = $('toastContainer');
+        if (container) {
+          container.classList.add('hidden');
+        }
+        if (toastTimer) {
+          clearTimeout(toastTimer);
+          toastTimer = null;
+        }
+      }
+
+      // =====================================================================
+      // 画面描画（安全なDOM生成でXSSと構文エラーを防止）
+      // =====================================================================
+      function createTrashSvg() {
+        var ns = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('width', '20');
+        svg.setAttribute('height', '20');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+
+        var paths = [
+          'M3 6h18',
+          'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6',
+          'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+          'M10 11v6',
+          'M14 11v6'
+        ];
+        paths.forEach(function (d) {
+          var p = document.createElementNS(ns, 'path');
+          p.setAttribute('d', d);
+          svg.appendChild(p);
+        });
+        return svg;
+      }
+
+      function render() {
+        var buyCount = items.filter(function (it) { return it.status === 'buy'; }).length;
+
+        // タブのアクティブ状態とバッジ更新
+        var tabBadge = $('tabBuyBadge');
+        if (tabBadge) {
+          if (buyCount > 0) {
+            tabBadge.textContent = String(buyCount);
+            tabBadge.classList.remove('hidden');
+          } else {
+            tabBadge.classList.add('hidden');
+          }
+        }
+
+        ['fridge', 'daily', 'shopping'].forEach(function (tabName) {
+          var btn = $('tab-' + tabName);
+          if (btn) {
+            if (tabName === currentTab) {
+              btn.classList.add('active');
+              btn.setAttribute('aria-current', 'page');
+            } else {
+              btn.classList.remove('active');
+              btn.removeAttribute('aria-current');
+            }
+          }
+        });
+
+        // ヘッダーサブタイトルと各セクションの表示切り替え
+        var addSection = $('addItemSection');
+        var shoppingHeader = $('shoppingHeaderSection');
+        var subtitle = $('headerSubtitle');
+        var inputEl = $('newItemInput');
+
+        if (currentTab === 'shopping') {
+          if (addSection) addSection.classList.add('hidden');
+          if (shoppingHeader) {
+            if (buyCount > 0) {
+              shoppingHeader.classList.remove('hidden');
+            } else {
+              shoppingHeader.classList.add('hidden');
+            }
+          }
+          if (subtitle) subtitle.textContent = '「買う！」にしたものが自動で集まります';
+        } else {
+          if (addSection) addSection.classList.remove('hidden');
+          if (shoppingHeader) shoppingHeader.classList.add('hidden');
+          if (subtitle) subtitle.textContent = 'ボタンを1タップで在庫を切り替え';
+          if (inputEl) {
+            inputEl.placeholder = currentTab === 'fridge'
+              ? '冷蔵庫のアイテムを追加（例：チーズ）'
+              : '日用品を追加（例：シャンプー）';
+          }
+        }
+
+        // 表示対象アイテムの抽出
+        var filtered = currentTab === 'shopping'
+          ? items.filter(function (it) { return it.status === 'buy'; })
+          : items.filter(function (it) { return it.category === currentTab; });
+
+        var listEl = $('itemList');
+        var emptyEl = $('emptyState');
+        var emptyIcon = $('emptyIcon');
+        var emptyTitle = $('emptyTitle');
+        var emptyDesc = $('emptyDesc');
+
+        if (!listEl || !emptyEl) {
+          return;
+        }
+
+        listEl.innerHTML = '';
+
+        if (filtered.length === 0) {
+          emptyEl.classList.remove('hidden');
+          if (currentTab === 'shopping') {
+            if (emptyIcon) emptyIcon.textContent = '✨';
+            if (emptyTitle) emptyTitle.textContent = 'いま買うものはありません';
+            if (emptyDesc) emptyDesc.textContent = '冷蔵庫や日用品で「買う！」にするとここに並びます';
+          } else {
+            if (emptyIcon) emptyIcon.textContent = currentTab === 'fridge' ? '🥛' : '🧻';
+            if (emptyTitle) emptyTitle.textContent = 'アイテムがまだありません';
+            if (emptyDesc) emptyDesc.textContent = '上の入力欄からよく使うものを追加してみてください';
+          }
+          return;
+        }
+
+        emptyEl.classList.add('hidden');
+
+        var fragment = document.createDocumentFragment();
+
+        filtered.forEach(function (item) {
+          var card = document.createElement('div');
+          card.className = 'item-card';
+
+          var info = document.createElement('div');
+          info.className = 'item-info';
+
+          if (currentTab === 'shopping') {
+            var catTag = document.createElement('span');
+            catTag.className = 'item-category-tag';
+            catTag.textContent = item.category === 'daily' ? '日用品' : '冷蔵庫';
+            info.appendChild(catTag);
+          }
+
+          var nameEl = document.createElement('div');
+          nameEl.className = 'item-name';
+          nameEl.textContent = item.name;
+          info.appendChild(nameEl);
+
+          var controls = document.createElement('div');
+          controls.className = 'item-controls';
+
+          if (currentTab === 'shopping') {
+            var boughtBtn = document.createElement('button');
+            boughtBtn.type = 'button';
+            boughtBtn.className = 'bought-btn';
+            boughtBtn.textContent = '✓ 買った！';
+            boughtBtn.setAttribute('aria-label', item.name + 'を「ある」に戻す');
+            boughtBtn.addEventListener('click', function () {
+              markAsBought(item.id);
+            });
+            controls.appendChild(boughtBtn);
+          } else {
+            var meta = STATUS_META[item.status] || STATUS_META.have;
+            var statusBtn = document.createElement('button');
+            statusBtn.type = 'button';
+            statusBtn.className = 'status-btn ' + meta.className;
+            statusBtn.textContent = meta.label;
+            statusBtn.setAttribute('aria-label', item.name + 'の状態を切り替え（現在：' + meta.label + '）');
+            statusBtn.addEventListener('click', function () {
+              cycleStatus(item.id);
+            });
+
+            var deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.className = 'delete-btn';
+            deleteBtn.setAttribute('aria-label', item.name + 'を削除');
+            deleteBtn.title = '削除';
+            deleteBtn.appendChild(createTrashSvg());
+            deleteBtn.addEventListener('click', function () {
+              openDeleteModal(item.id);
+            });
+
+            controls.appendChild(statusBtn);
+            controls.appendChild(deleteBtn);
+          }
+
+          card.appendChild(info);
+          card.appendChild(controls);
+          fragment.appendChild(card);
+        });
+
+        listEl.appendChild(fragment);
+      }
+
+      // =====================================================================
+      // 初期化・イベントバインド
+      // =====================================================================
+      function init() {
+        loadItems();
+        applyBuyQueryParam();
+        render();
+
+        // タブクリック
+        ['fridge', 'daily', 'shopping'].forEach(function (tabName) {
+          var btn = $('tab-' + tabName);
+          if (btn) {
+            btn.addEventListener('click', function () {
+              switchTab(tabName);
+            });
+          }
+        });
+
+        // 新規アイテム追加フォーム
+        var addForm = $('addItemForm');
+        var newInput = $('newItemInput');
+        if (addForm && newInput) {
+          addForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (newInput.value && newInput.value.trim()) {
+              addItem(newInput.value);
+              newInput.value = '';
+              try {
+                newInput.blur();
+              } catch (err) {
+                // ignore
+              }
+            }
+          });
+        }
+
+        // 買い物メモコピーボタン
+        var copyBtn = $('copyMemoBtn');
+        if (copyBtn) {
+          copyBtn.addEventListener('click', copyShoppingMemo);
+        }
+
+        var manualCloseBtn = $('manualCopyCloseBtn');
+        if (manualCloseBtn) {
+          manualCloseBtn.addEventListener('click', hideManualCopyBox);
+        }
+
+        // 削除確認モーダル
+        var cancelDeleteBtn = $('cancelDeleteBtn');
+        var confirmDeleteBtn = $('confirmDeleteBtn');
+        var deleteModal = $('deleteModal');
+
+        if (cancelDeleteBtn) {
+          cancelDeleteBtn.addEventListener('click', closeDeleteModal);
+        }
+        if (confirmDeleteBtn) {
+          confirmDeleteBtn.addEventListener('click', executeDelete);
+        }
+        if (deleteModal) {
+          deleteModal.addEventListener('click', function (e) {
+            if (e.target === deleteModal) {
+              closeDeleteModal();
+            }
+          });
+        }
+
+        // トーストの「元に戻す」ボタン
+        var undoBtn = $('toastUndoBtn');
+        if (undoBtn) {
+          undoBtn.addEventListener('click', undoDelete);
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
