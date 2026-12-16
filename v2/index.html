@@ -1,0 +1,2069 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>おうちストック v2｜バーコード読取＆買い足し予測</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #faf6f0;
+      --card: #ffffff;
+      --text: #3a2f2a;
+      --muted: #7e716a;
+      --border: #ece3d8;
+      --accent: #e07a5f;
+      --accent-dark: #c96247;
+      --deep: #1e4d3f;
+      --deep-soft: #e9f3ef;
+      --ok-bg: #e7f6ec;
+      --ok-text: #226b3a;
+      --low-bg: #fff5db;
+      --low-text: #9c6500;
+      --buy-bg: #fde8e8;
+      --buy-text: #c62828;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding-bottom: 48px;
+    }
+
+    /* Sticky Top */
+    .sticky-top {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(250, 246, 240, 0.97);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 14px 8px;
+    }
+
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .header-title h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .header-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .scan-pill {
+      background: var(--deep);
+      color: #fff;
+      font-weight: 800;
+      font-size: 12.5px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 2px 6px rgba(30, 77, 63, 0.22);
+    }
+
+    .scan-pill:active {
+      transform: scale(0.97);
+    }
+
+    .buy-pill {
+      background: var(--buy-bg);
+      color: var(--buy-text);
+      font-weight: 800;
+      font-size: 12.5px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 4px 10px 10px;
+    }
+
+    .tab-btn {
+      position: relative;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 7px 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .tab-badge {
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      background: #d32f2f;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 999px;
+      min-width: 17px;
+      text-align: center;
+    }
+
+    .tab-btn.active .tab-badge {
+      background: #fff;
+      color: var(--accent-dark);
+    }
+
+    .content {
+      padding: 12px 12px 0;
+    }
+
+    /* Cycle Bar */
+    .cycle-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .cycle-bar label {
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .cycle-select {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      background: #fff;
+      color: var(--deep);
+    }
+
+    /* Banner */
+    .qr-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--deep-soft);
+      border: 1px solid #b5d8cb;
+      color: var(--deep);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .qr-banner.show {
+      display: flex;
+    }
+
+    .undo-btn {
+      background: #fff;
+      color: var(--deep);
+      border: 1px solid #9cc8b7;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Add form */
+    .add-box {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .add-box input {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .add-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0 14px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Item Card */
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 12px;
+      box-shadow: 0 1px 3px rgba(58, 47, 42, 0.04);
+    }
+
+    .item-card.need-buy {
+      border-color: #f1b6b6;
+      background: #fffafa;
+    }
+
+    .item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .item-title-block {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .item-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .item-name {
+      font-size: 15px;
+      font-weight: 800;
+      word-break: break-word;
+    }
+
+    .item-cat-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #f1eae1;
+      color: var(--muted);
+    }
+
+    .jan-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: var(--deep-soft);
+      color: var(--deep);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    .item-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .status-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      min-width: 74px;
+    }
+
+    .status-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .status-low { background: var(--low-bg); color: var(--low-text); }
+    .status-buy { background: var(--buy-bg); color: var(--buy-text); }
+
+    .icon-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 30px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Stock & Prediction strip */
+    .item-meta {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+
+    .qty-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f7f3ec;
+      border-radius: 999px;
+      padding: 3px 6px;
+    }
+
+    .qty-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    .qty-val {
+      font-weight: 800;
+      min-width: 38px;
+      text-align: center;
+      font-size: 12.5px;
+    }
+
+    .pred-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--deep);
+      background: var(--deep-soft);
+      padding: 3px 8px;
+      border-radius: 8px;
+    }
+
+    .pred-pill.urgent {
+      background: var(--buy-bg);
+      color: var(--buy-text);
+    }
+
+    .formula-box {
+      margin-top: 7px;
+      background: #f8f5ef;
+      border-left: 3px solid var(--deep);
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-size: 11.5px;
+      color: #4f4640;
+      line-height: 1.45;
+    }
+
+    .formula-box b {
+      color: var(--buy-text);
+    }
+
+    .formula-box .muted {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    /* Action buttons */
+    .action-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .primary-btn {
+      flex: 1;
+      background: var(--deep);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .secondary-btn {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      margin: 14px 2px 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .empty-msg {
+      text-align: center;
+      color: var(--muted);
+      background: #fff;
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      padding: 28px 14px;
+      font-size: 13.5px;
+    }
+
+    /* Formula explainer card */
+    .info-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      color: #4f4640;
+    }
+
+    .info-card strong {
+      color: var(--deep);
+    }
+
+    .demo-row {
+      margin-top: 14px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .mini-btn {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Modal (Scanner & Item Settings) */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 20, 18, 0.62);
+      z-index: 60;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #fff;
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .close-btn {
+      border: none;
+      background: #f1eae1;
+      color: var(--text);
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .mode-btn {
+      border: 1.5px solid var(--border);
+      background: #faf6f0;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 8px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .mode-btn.active.buy-mode {
+      background: var(--deep);
+      border-color: var(--deep);
+      color: #fff;
+    }
+
+    .mode-btn.active.use-mode {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    #reader {
+      width: 100%;
+      min-height: 210px;
+      background: #171a19;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .scan-note {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin: 6px 0 10px;
+      line-height: 1.45;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 800;
+      margin: 10px 0 4px;
+      color: var(--text);
+    }
+
+    .text-input, .select-input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .scan-result-box {
+      display: none;
+      background: var(--deep-soft);
+      border: 1px solid #b5d8cb;
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+
+    .scan-result-box.show {
+      display: block;
+    }
+
+    .history-list {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      background: #faf6f0;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    /* Print tab styles (kept from v1) */
+    .panel {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .panel h2 {
+      margin: 0 0 6px;
+      font-size: 15px;
+    }
+
+    .help-text {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0 0 10px;
+    }
+
+    .radio-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .radio-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .mini-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .check-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      background: #faf6f0;
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    .print-preview-wrap {
+      overflow-x: auto;
+      padding: 8px 2px 16px;
+    }
+
+    .print-sheet {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4mm;
+    }
+
+    .card-pair {
+      display: flex;
+      border: 0.3mm dashed #b8a99e;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .biz-card {
+      width: 55mm;
+      height: 91mm;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 13mm 4mm;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+
+    .single-card {
+      border: 0.3mm dashed #b8a99e;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .tape-guide-top, .tape-guide-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 10mm;
+      font-size: 6pt;
+      color: #c2b7ad;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tape-guide-top { top: 0; border-bottom: 0.2mm dotted #e0d8d0; }
+    .tape-guide-bottom { bottom: 0; border-top: 0.2mm dotted #e0d8d0; }
+
+    .card-front { background: #fff; }
+    .card-front .badge-ok {
+      display: inline-block;
+      background: #e7f6ec;
+      color: #1f6b39;
+      border: 0.4mm solid #9ad3ad;
+      font-size: 11pt;
+      font-weight: 700;
+      padding: 1.5mm 5mm;
+      border-radius: 999px;
+      margin-bottom: 5mm;
+    }
+    .card-front .card-title { font-size: 17pt; font-weight: 800; color: #2c2420; line-height: 1.25; }
+    .card-front .card-hint { font-size: 7.5pt; color: #888; margin-top: 5mm; }
+
+    .card-back { background: #fff6f6; box-shadow: inset 0 0 0 1.5mm #e53935; }
+    .card-back .badge-buy {
+      display: inline-block;
+      background: #d32f2f;
+      color: #fff;
+      font-size: 10.5pt;
+      font-weight: 800;
+      padding: 1mm 5mm;
+      border-radius: 999px;
+      margin-bottom: 2.5mm;
+    }
+    .card-back .card-title { font-size: 13pt; font-weight: 800; color: #b71c1c; line-height: 1.2; margin-bottom: 2mm; }
+    .card-back .card-hint { font-size: 7pt; color: #b71c1c; margin-top: 2mm; font-weight: 700; }
+
+    .qr-box {
+      width: 31mm;
+      height: 31mm;
+      background: #fff;
+      padding: 1.5mm;
+      border-radius: 2mm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr-box svg { width: 100%; height: 100%; display: block; }
+
+    .card-trap {
+      background: #fffdf8;
+      box-shadow: inset 0 0 0 1.2mm #e07a5f;
+      padding: 6mm 4mm;
+      justify-content: space-between;
+    }
+    .hole-guide { width: 6mm; height: 6mm; border: 0.35mm dashed #b8a99e; border-radius: 50%; margin: 0 auto 1mm; }
+    .card-trap .badge-trap { display: inline-block; background: #e07a5f; color: #fff; font-size: 9pt; font-weight: 800; padding: 1mm 4mm; border-radius: 999px; }
+    .card-trap .card-title { font-size: 13.5pt; font-weight: 800; color: #3a2f2a; line-height: 1.2; }
+    .card-trap .card-hint { font-size: 7.5pt; color: #7e716a; font-weight: 700; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #23201e;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 80;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toast.show { opacity: 1; }
+
+    @page { size: A4 portrait; margin: 8mm; }
+    @media print {
+      body { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .app { max-width: none; padding: 0; }
+      .no-print { display: none !important; }
+      .content { padding: 0; }
+      .print-preview-wrap { overflow: visible; padding: 0; }
+      .print-sheet { gap: 2mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="sticky-top no-print">
+      <div class="header">
+        <div class="header-title">
+          <span style="font-size: 21px;">🏠</span>
+          <div>
+            <h1>おうちストック v2</h1>
+            <div class="header-sub">バーコード読取 × 買い足し予測</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="scan-pill" id="openScanBtn" type="button">📷 ピッと読取</button>
+          <button class="buy-pill" id="headerBuyBtn" type="button">🛒 0</button>
+        </div>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="fridge" type="button">🥛<span>冷蔵庫</span></button>
+        <button class="tab-btn" data-tab="daily" type="button">🧻<span>日用品</span></button>
+        <button class="tab-btn" data-tab="buy" type="button">
+          🛒<span>買うもの</span>
+          <span class="tab-badge" id="buyBadge" style="display:none;">0</span>
+        </button>
+        <button class="tab-btn" data-tab="print" type="button">🖨️<span>QR印刷</span></button>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="qr-banner no-print" id="qrBanner">
+        <span id="qrBannerText"></span>
+        <button class="undo-btn" id="qrUndoBtn" type="button">取り消す</button>
+      </div>
+
+      <!-- Shopping cycle selector -->
+      <div class="cycle-bar no-print" id="cycleBar">
+        <label for="shopCycleSelect">📅 次の買い出しまでの日数</label>
+        <select class="cycle-select" id="shopCycleSelect">
+          <option value="3">3日ごと</option>
+          <option value="5">5日ごと</option>
+          <option value="7" selected>7日ごと（週末まとめ）</option>
+          <option value="14">14日ごと</option>
+        </select>
+      </div>
+
+      <!-- Fridge & Daily View -->
+      <div id="listView" class="no-print">
+        <form class="add-box" id="addForm">
+          <input id="addInput" type="text" placeholder="アイテムを追加（例：チーズ）" autocomplete="off" />
+          <button class="add-btn" type="submit">+ 追加</button>
+        </form>
+        <div class="item-list" id="itemList"></div>
+
+        <div class="demo-row">
+          <button class="mini-btn" id="loadDemoBtn" type="button">🧪 履歴ありデモデータで試す</button>
+          <button class="mini-btn" id="resetDefaultBtn" type="button">↺ 初期状態に戻す</button>
+        </div>
+      </div>
+
+      <!-- Buy List View -->
+      <div id="buyView" class="no-print" style="display:none;">
+        <div class="info-card">
+          <strong>📐 買い足し計算式（数字は計算、判断は人）</strong><br />
+          推奨数 ＝ 切り上げ（次の買い出しまでの日数 × 1日の消費量 ＋ 予備 − いま家にある数）
+        </div>
+        <div class="action-row">
+          <button class="primary-btn" id="copyBuyBtn" type="button">📋 推奨数つきメモをコピー</button>
+          <button class="secondary-btn" id="resetBuyBtn" type="button">✅ 全部買った</button>
+        </div>
+        <div id="buyListContainer"></div>
+      </div>
+
+      <!-- QR Print View -->
+      <div id="printView" style="display:none;">
+        <div class="panel no-print">
+          <h2>🖨️ ダイソー55×91mm対応 QRカード印刷</h2>
+          <p class="help-text">
+            v1の印刷ツールをそのまま引き継いでいます。名刺サイズ（55×91mm）でA4出力できます。
+          </p>
+
+          <label class="field-label" for="baseUrlInput">QRコードに埋め込むURL（GitHub Pages公開URL など）</label>
+          <input class="text-input" id="baseUrlInput" type="url" placeholder="https://your-name.github.io/ouchi-stock/" />
+
+          <label class="field-label">QRコードの動作モード</label>
+          <div class="radio-group">
+            <label class="radio-label">
+              <input type="radio" name="qrMode" value="query" checked />
+              <span><b>アイテム別ピッ！</b><br /><code>?buy=品名</code> を付けて読み取るだけで「買う！」に追加</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="qrMode" value="plain" />
+              <span><b>共通URL</b><br />すべてのカードに同じURLを入れ、開いて操作</span>
+            </label>
+          </div>
+
+          <label class="field-label" for="cardLayoutSelect">カードの種類</label>
+          <select class="select-input" id="cardLayoutSelect">
+            <option value="master">汎用リバーシブル（共通URL・硬質B8向け）</option>
+            <option value="reversible">品目別・冷蔵庫マグネット用（表「ある」＋裏「買う！＋QR」）</option>
+            <option value="trap">品目別・日用品トラップ／ボトル掛け用（穴あけガイド付き）</option>
+          </select>
+
+          <label class="field-label">印刷するアイテムを選択</label>
+          <div class="mini-btn-row">
+            <button class="mini-btn" type="button" id="selAllBtn">すべて選択</button>
+            <button class="mini-btn" type="button" id="selFridgeBtn">冷蔵庫のみ</button>
+            <button class="mini-btn" type="button" id="selDailyBtn">日用品のみ</button>
+            <button class="mini-btn" type="button" id="selClearBtn">選択解除</button>
+          </div>
+          <div class="check-grid" id="printCheckGrid"></div>
+
+          <div class="action-row" style="margin-top: 14px; margin-bottom: 0;">
+            <button class="primary-btn" id="printNowBtn" type="button">🖨️ A4で印刷する（倍率100%推奨）</button>
+          </div>
+        </div>
+
+        <div class="section-label no-print">印刷プレビュー（このままA4印刷されます）</div>
+        <div class="print-preview-wrap">
+          <div class="print-sheet" id="printSheet"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barcode Scanner Modal -->
+  <div class="modal-backdrop no-print" id="scanModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>📷 バーコード読み取り</h2>
+        <button class="close-btn" id="closeScanBtn" type="button">×</button>
+      </div>
+
+      <div class="mode-switch">
+        <button class="mode-btn active buy-mode" id="modeRestockBtn" type="button">🛒 買った（+1＆履歴記録）</button>
+        <button class="mode-btn use-mode" id="modeConsumeBtn" type="button">📉 使い切った（−1）</button>
+      </div>
+
+      <div id="reader"></div>
+
+      <div style="display:flex; gap:6px; margin-bottom:8px;">
+        <button class="primary-btn" id="startCamBtn" type="button" style="padding:9px 10px; font-size:12.5px;">🎥 カメラを起動</button>
+        <button class="secondary-btn" id="stopCamBtn" type="button" style="padding:9px 10px; font-size:12.5px; display:none;">⏹ 停止</button>
+        <label class="secondary-btn" style="padding:9px 10px; font-size:12.5px; cursor:pointer;">
+          🖼 写真から読む
+          <input type="file" id="scanFileInput" accept="image/*" style="display:none;" />
+        </label>
+      </div>
+
+      <p class="scan-note" id="scanStatusMsg">
+        ※スマホの背面カメラは HTTPS（GitHub Pages等）または localhost で動作します。うまく動かないときは「写真から読む」か下のコード入力でも試せます。
+      </p>
+
+      <label class="field-label" for="manualJanInput">バーコード番号（JAN）を手入力・テスト</label>
+      <div class="add-box" style="margin-bottom:6px;">
+        <input id="manualJanInput" type="text" inputmode="numeric" placeholder="例：4902102072618" />
+        <button class="add-btn" id="manualJanBtn" type="button">判定</button>
+      </div>
+      <div class="mini-btn-row" style="margin-bottom:4px;">
+        <button class="mini-btn" type="button" data-sample-jan="4901301378064">テスト：食器用洗剤</button>
+        <button class="mini-btn" type="button" data-sample-jan="4902201205542">テスト：牛乳</button>
+        <button class="mini-btn" type="button" data-sample-jan="4901750404758">テスト：ティッシュ</button>
+      </div>
+
+      <!-- Unregistered barcode quick-register -->
+      <div class="scan-result-box" id="registerBox">
+        <div style="font-size:13px; font-weight:800; color:var(--deep); margin-bottom:6px;" id="registerHead"></div>
+        <div style="font-size:11.5px; color:#4f4640; margin-bottom:8px;" id="registerHint"></div>
+
+        <label class="field-label" for="regLinkSelect">既存アイテムに紐づける（または下の名前で新規登録）</label>
+        <select class="select-input" id="regLinkSelect" style="margin-bottom:6px;"></select>
+
+        <input class="text-input" id="regNewName" type="text" placeholder="新規アイテム名（例：キュキュット詰替）" style="margin-bottom:6px;" />
+        <div class="grid-2" style="margin-bottom:8px;">
+          <select class="select-input" id="regCat">
+            <option value="fridge">🥛 冷蔵庫</option>
+            <option value="daily" selected>🧻 日用品</option>
+          </select>
+          <input class="text-input" id="regDays" type="number" min="1" max="180" value="14" placeholder="何日で1個？" />
+        </div>
+        <button class="primary-btn" id="regSaveBtn" type="button" style="width:100%;">このバーコードを登録して反映</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Item Detail / Prediction Settings Modal -->
+  <div class="modal-backdrop no-print" id="editModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>⚙️ 予測・バーコード設定</h2>
+        <button class="close-btn" id="closeEditBtn" type="button">×</button>
+      </div>
+      <input type="hidden" id="editId" />
+
+      <label class="field-label" for="editName">アイテム名</label>
+      <input class="text-input" id="editName" type="text" />
+
+      <div class="grid-2">
+        <div>
+          <label class="field-label" for="editCat">カテゴリ</label>
+          <select class="select-input" id="editCat">
+            <option value="fridge">🥛 冷蔵庫</option>
+            <option value="daily">🧻 日用品</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="editBarcode">登録バーコード（JAN）</label>
+          <input class="text-input" id="editBarcode" type="text" inputmode="numeric" placeholder="未登録" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label class="field-label" for="editStock">いま家にある数（個）</label>
+          <input class="text-input" id="editStock" type="number" min="0" max="99" step="1" />
+        </div>
+        <div>
+          <label class="field-label" for="editSafety">予備（安全在庫・個）</label>
+          <input class="text-input" id="editSafety" type="number" min="0" max="20" step="1" />
+        </div>
+      </div>
+
+      <label class="field-label" for="editDaysPerUnit">1個あたり何日でなくなる？（自動学習 or 手動設定）</label>
+      <input class="text-input" id="editDaysPerUnit" type="number" min="1" max="180" step="0.5" />
+
+      <div class="history-list" id="editHistoryInfo"></div>
+
+      <div class="action-row" style="margin-top:14px; margin-bottom:0;">
+        <button class="primary-btn" id="saveEditBtn" type="button">保存する</button>
+        <button class="secondary-btn" id="deleteEditBtn" type="button" style="color:#c62828;">🗑 削除</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast no-print" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY_V2 = "ouchi_stock_v2";
+    const STORAGE_KEY_V1 = "ouchi_stock_v1";
+    const CYCLE_KEY = "ouchi_stock_cycle_days";
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    function daysAgoIso(daysAgo) {
+      const d = new Date(Date.now() - daysAgo * DAY_MS);
+      return d.toISOString().slice(0, 10);
+    }
+
+    const DEFAULT_ITEMS = [
+      { id: "f1", name: "牛乳", category: "fridge", status: "ok", stock: 1, safetyStock: 1, daysPerUnit: 3.5, barcode: "", purchaseHistory: [] },
+      { id: "f2", name: "卵（1パック）", category: "fridge", status: "ok", stock: 1, safetyStock: 1, daysPerUnit: 5, barcode: "", purchaseHistory: [] },
+      { id: "f3", name: "納豆", category: "fridge", status: "ok", stock: 1, safetyStock: 1, daysPerUnit: 4, barcode: "", purchaseHistory: [] },
+      { id: "f4", name: "食パン", category: "fridge", status: "ok", stock: 1, safetyStock: 0, daysPerUnit: 4, barcode: "", purchaseHistory: [] },
+      { id: "f5", name: "ヨーグルト", category: "fridge", status: "ok", stock: 1, safetyStock: 0, daysPerUnit: 5, barcode: "", purchaseHistory: [] },
+      { id: "d1", name: "ティッシュ", category: "daily", status: "ok", stock: 2, safetyStock: 1, daysPerUnit: 14, barcode: "", purchaseHistory: [] },
+      { id: "d2", name: "トイレットペーパー", category: "daily", status: "ok", stock: 1, safetyStock: 1, daysPerUnit: 14, barcode: "", purchaseHistory: [] },
+      { id: "d3", name: "食器用洗剤", category: "daily", status: "ok", stock: 1, safetyStock: 1, daysPerUnit: 25, barcode: "", purchaseHistory: [] },
+      { id: "d4", name: "洗濯洗剤", category: "daily", status: "ok", stock: 1, safetyStock: 1, daysPerUnit: 21, barcode: "", purchaseHistory: [] },
+      { id: "d5", name: "ゴミ袋", category: "daily", status: "ok", stock: 1, safetyStock: 1, daysPerUnit: 30, barcode: "", purchaseHistory: [] }
+    ];
+
+    function buildDemoItems() {
+      return [
+        { id: "f1", name: "牛乳", category: "fridge", status: "low", stock: 1, safetyStock: 1, daysPerUnit: 3.5, barcode: "4902201205542", purchaseHistory: [daysAgoIso(11), daysAgoIso(7), daysAgoIso(4)] },
+        { id: "f2", name: "卵（1パック）", category: "fridge", status: "buy", stock: 0, safetyStock: 1, daysPerUnit: 5, barcode: "", purchaseHistory: [daysAgoIso(15), daysAgoIso(10), daysAgoIso(5)] },
+        { id: "f3", name: "納豆", category: "fridge", status: "ok", stock: 2, safetyStock: 1, daysPerUnit: 4, barcode: "", purchaseHistory: [daysAgoIso(9), daysAgoIso(5), daysAgoIso(1)] },
+        { id: "f4", name: "食パン", category: "fridge", status: "low", stock: 1, safetyStock: 0, daysPerUnit: 4, barcode: "", purchaseHistory: [daysAgoIso(8), daysAgoIso(4)] },
+        { id: "d1", name: "ティッシュ（5箱）", category: "daily", status: "ok", stock: 2, safetyStock: 1, daysPerUnit: 20, barcode: "4901750404758", purchaseHistory: [daysAgoIso(40), daysAgoIso(20)] },
+        { id: "d2", name: "トイレットペーパー", category: "daily", status: "buy", stock: 0, safetyStock: 1, daysPerUnit: 14, barcode: "", purchaseHistory: [daysAgoIso(29), daysAgoIso(15)] },
+        { id: "d3", name: "食器用洗剤", category: "daily", status: "low", stock: 1, safetyStock: 1, daysPerUnit: 24, barcode: "4901301378064", purchaseHistory: [daysAgoIso(48), daysAgoIso(24)] },
+        { id: "d4", name: "洗濯洗剤", category: "daily", status: "ok", stock: 2, safetyStock: 1, daysPerUnit: 21, barcode: "", purchaseHistory: [daysAgoIso(25), daysAgoIso(4)] }
+      ];
+    }
+
+    const STATUS_ORDER = ["ok", "low", "buy"];
+    const STATUS_META = {
+      ok: { label: "ある", cls: "status-ok" },
+      low: { label: "もうすぐ", cls: "status-low" },
+      buy: { label: "買う！", cls: "status-buy" }
+    };
+
+    let shopCycleDays = Number(localStorage.getItem(CYCLE_KEY) || 7);
+    let items = loadItems();
+    let currentTab = "fridge";
+    let selectedPrintIds = new Set(items.filter(i => i.category === "fridge").map(i => i.id));
+    let lastQrUndo = null;
+
+    // Scanner state
+    let scanMode = "restock"; // "restock" | "consume"
+    let html5QrCode = null;
+    let isCameraRunning = false;
+    let pendingJan = "";
+    let lastScanCode = "";
+    let lastScanTime = 0;
+
+    function normalizeItem(raw) {
+      return {
+        id: raw.id || ("u_" + Date.now() + Math.random().toString(16).slice(2, 6)),
+        name: raw.name || "名称未設定",
+        category: raw.category === "daily" ? "daily" : "fridge",
+        status: STATUS_ORDER.includes(raw.status) ? raw.status : "ok",
+        stock: typeof raw.stock === "number" ? raw.stock : (raw.status === "buy" ? 0 : 1),
+        safetyStock: typeof raw.safetyStock === "number" ? raw.safetyStock : 1,
+        daysPerUnit: typeof raw.daysPerUnit === "number" && raw.daysPerUnit > 0 ? raw.daysPerUnit : (raw.category === "daily" ? 14 : 5),
+        barcode: raw.barcode || "",
+        purchaseHistory: Array.isArray(raw.purchaseHistory) ? raw.purchaseHistory : []
+      };
+    }
+
+    function loadItems() {
+      try {
+        const raw2 = localStorage.getItem(STORAGE_KEY_V2);
+        if (raw2) {
+          const parsed = JSON.parse(raw2);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed.map(normalizeItem);
+        }
+        // Migrate from v1 if exists
+        const raw1 = localStorage.getItem(STORAGE_KEY_V1);
+        if (raw1) {
+          const parsed1 = JSON.parse(raw1);
+          if (Array.isArray(parsed1) && parsed1.length > 0) return parsed1.map(normalizeItem);
+        }
+      } catch (e) {}
+      return DEFAULT_ITEMS.map(normalizeItem);
+    }
+
+    function saveItems() {
+      try {
+        localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(items));
+      } catch (e) {}
+    }
+
+    // Core calculation:
+    // Learned pace from purchaseHistory (if >= 2 dates), otherwise manual daysPerUnit.
+    // Recommended order qty = ceil(shopCycleDays * dailyConsumption + safetyStock - currentStock)
+    function computeForecast(item) {
+      let daysPerUnit = item.daysPerUnit || 7;
+      let learned = false;
+
+      if (item.purchaseHistory && item.purchaseHistory.length >= 2) {
+        const sorted = [...item.purchaseHistory].sort();
+        const diffs = [];
+        for (let i = 1; i < sorted.length; i++) {
+          const d1 = new Date(sorted[i - 1] + "T00:00:00");
+          const d2 = new Date(sorted[i] + "T00:00:00");
+          const diffDays = Math.round((d2 - d1) / DAY_MS);
+          if (diffDays >= 1) diffs.push(diffDays);
+        }
+        if (diffs.length > 0) {
+          const avg = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+          daysPerUnit = Math.max(1, Math.round(avg * 10) / 10);
+          learned = true;
+        }
+      }
+
+      const dailyRate = 1 / daysPerUnit;
+      const expectedDemand = shopCycleDays * dailyRate;
+      const targetStock = expectedDemand + (item.safetyStock || 0);
+      const rawOrder = targetStock - (item.stock || 0);
+      const recommendedQty = rawOrder > 0.05 ? Math.ceil(rawOrder) : 0;
+
+      // Estimated days until stock runs out
+      let daysLeft = Math.round((item.stock || 0) * daysPerUnit);
+      if (item.purchaseHistory && item.purchaseHistory.length >= 1 && item.stock > 0) {
+        const lastDate = new Date([...item.purchaseHistory].sort().slice(-1)[0] + "T00:00:00");
+        const elapsed = Math.max(0, Math.floor((Date.now() - lastDate.getTime()) / DAY_MS));
+        daysLeft = Math.max(0, Math.round(item.stock * daysPerUnit - elapsed));
+      }
+
+      const nextBuyDate = new Date(Date.now() + Math.max(0, daysLeft - 1) * DAY_MS);
+      const nextBuyLabel = `${nextBuyDate.getMonth() + 1}/${nextBuyDate.getDate()}`;
+
+      return {
+        daysPerUnit,
+        learned,
+        dailyRate,
+        expectedDemand: Math.round(expectedDemand * 10) / 10,
+        recommendedQty,
+        daysLeft,
+        nextBuyLabel
+      };
+    }
+
+    function syncAutoStatus(item) {
+      const f = computeForecast(item);
+      if (item.stock <= 0 || f.recommendedQty >= 2) {
+        item.status = "buy";
+      } else if (f.recommendedQty === 1 || f.daysLeft <= 2) {
+        item.status = "low";
+      } else {
+        item.status = "ok";
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function handleQueryParam() {
+      const params = new URLSearchParams(window.location.search);
+      const buyName = (params.get("buy") || "").trim();
+      if (!buyName) return;
+
+      const catParam = params.get("cat") === "daily" ? "daily" : "fridge";
+      const existing = items.find(i => i.name === buyName);
+
+      if (existing) {
+        lastQrUndo = { type: "update", id: existing.id, prevStatus: existing.status, prevStock: existing.stock, name: existing.name };
+        existing.status = "buy";
+        existing.stock = 0;
+      } else {
+        const newId = "q_" + Date.now();
+        items.unshift(normalizeItem({ id: newId, name: buyName, category: catParam, status: "buy", stock: 0 }));
+        lastQrUndo = { type: "add", id: newId, name: buyName };
+      }
+
+      saveItems();
+      currentTab = "buy";
+
+      const banner = document.getElementById("qrBanner");
+      document.getElementById("qrBannerText").textContent = `✅「${buyName}」を「買う！」に追加しました`;
+      banner.classList.add("show");
+
+      try { window.history.replaceState({}, "", window.location.pathname); } catch (e) {}
+    }
+
+    document.getElementById("qrUndoBtn").addEventListener("click", () => {
+      if (!lastQrUndo) return;
+      if (lastQrUndo.type === "update") {
+        const target = items.find(i => i.id === lastQrUndo.id);
+        if (target) {
+          target.status = lastQrUndo.prevStatus;
+          if (typeof lastQrUndo.prevStock === "number") target.stock = lastQrUndo.prevStock;
+        }
+      } else if (lastQrUndo.type === "add") {
+        items = items.filter(i => i.id !== lastQrUndo.id);
+      }
+      saveItems();
+      document.getElementById("qrBanner").classList.remove("show");
+      showToast(`「${lastQrUndo.name}」を元に戻しました`);
+      lastQrUndo = null;
+      render();
+    });
+
+    function toggleStatus(id) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      const idx = STATUS_ORDER.indexOf(item.status);
+      item.status = STATUS_ORDER[(idx + 1) % STATUS_ORDER.length];
+      if (item.status === "buy" && item.stock > 0) item.stock = 0;
+      if (item.status === "ok" && item.stock === 0) item.stock = 1;
+      saveItems();
+      render();
+    }
+
+    function changeStock(id, delta) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      item.stock = Math.max(0, (item.stock || 0) + delta);
+      if (delta > 0) {
+        const today = daysAgoIso(0);
+        if (item.purchaseHistory[item.purchaseHistory.length - 1] !== today) {
+          item.purchaseHistory.push(today);
+          if (item.purchaseHistory.length > 10) item.purchaseHistory.shift();
+        }
+      }
+      syncAutoStatus(item);
+      saveItems();
+      render();
+    }
+
+    function createItemCard(item, showCatTag = false, showFormula = false) {
+      const f = computeForecast(item);
+      const card = document.createElement("div");
+      card.className = "item-card" + (item.status === "buy" ? " need-buy" : "");
+
+      const top = document.createElement("div");
+      top.className = "item-top";
+
+      const titleBlock = document.createElement("div");
+      titleBlock.className = "item-title-block";
+
+      const nameRow = document.createElement("div");
+      nameRow.className = "item-name-row";
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "item-name";
+      nameEl.textContent = item.name;
+      nameRow.appendChild(nameEl);
+
+      if (showCatTag) {
+        const cat = document.createElement("span");
+        cat.className = "item-cat-tag";
+        cat.textContent = item.category === "fridge" ? "冷蔵庫" : "日用品";
+        nameRow.appendChild(cat);
+      }
+
+      if (item.barcode) {
+        const jan = document.createElement("span");
+        jan.className = "jan-tag";
+        jan.textContent = "📷 登録済";
+        nameRow.appendChild(jan);
+      }
+
+      titleBlock.appendChild(nameRow);
+
+      const right = document.createElement("div");
+      right.className = "item-right";
+
+      const st = STATUS_META[item.status] || STATUS_META.ok;
+      const stBtn = document.createElement("button");
+      stBtn.type = "button";
+      stBtn.className = `status-btn ${st.cls}`;
+      stBtn.textContent = st.label;
+      stBtn.addEventListener("click", () => toggleStatus(item.id));
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "icon-btn";
+      editBtn.title = "予測・バーコード設定";
+      editBtn.textContent = "⚙";
+      editBtn.addEventListener("click", () => openEditModal(item.id));
+
+      right.append(stBtn, editBtn);
+      top.append(titleBlock, right);
+      card.appendChild(top);
+
+      // Meta strip: stock stepper + next buy prediction
+      const meta = document.createElement("div");
+      meta.className = "item-meta";
+
+      const stepper = document.createElement("div");
+      stepper.className = "qty-stepper";
+
+      const minusBtn = document.createElement("button");
+      minusBtn.type = "button";
+      minusBtn.className = "qty-btn";
+      minusBtn.textContent = "−";
+      minusBtn.addEventListener("click", () => changeStock(item.id, -1));
+
+      const qtyVal = document.createElement("span");
+      qtyVal.className = "qty-val";
+      qtyVal.textContent = `在庫 ${item.stock}`;
+
+      const plusBtn = document.createElement("button");
+      plusBtn.type = "button";
+      plusBtn.className = "qty-btn";
+      plusBtn.textContent = "＋";
+      plusBtn.addEventListener("click", () => changeStock(item.id, +1));
+
+      stepper.append(minusBtn, qtyVal, plusBtn);
+
+      const pred = document.createElement("span");
+      pred.className = "pred-pill" + (f.recommendedQty > 0 ? " urgent" : "");
+      if (f.recommendedQty > 0) {
+        pred.textContent = `推奨買い足し: ${f.recommendedQty}個（${f.daysLeft === 0 ? "今すぐ" : `あと約${f.daysLeft}日`}）`;
+      } else {
+        pred.textContent = `次回目安: ${f.nextBuyLabel}頃（約${f.daysPerUnit}日/個${f.learned ? "・学習済" : ""}）`;
+      }
+
+      meta.append(stepper, pred);
+      card.appendChild(meta);
+
+      if (showFormula) {
+        const box = document.createElement("div");
+        box.className = "formula-box";
+        const paceLabel = f.learned ? `履歴から自動計算（約${f.daysPerUnit}日で1個）` : `設定ペース（約${f.daysPerUnit}日で1個）`;
+        box.innerHTML =
+          `<b>推奨 ${f.recommendedQty}個</b>：` +
+          `${shopCycleDays}日分の消費 ${f.expectedDemand} ＋ 予備 ${item.safetyStock} − 在庫 ${item.stock}` +
+          `<br /><span class="muted">根拠：${paceLabel}</span>`;
+        card.appendChild(box);
+      }
+
+      return card;
+    }
+
+    // Barcode scanning logic
+    const scanModal = document.getElementById("scanModal");
+
+    function updateScanModeUi() {
+      document.getElementById("modeRestockBtn").classList.toggle("active", scanMode === "restock");
+      document.getElementById("modeConsumeBtn").classList.toggle("active", scanMode === "consume");
+    }
+
+    document.getElementById("modeRestockBtn").addEventListener("click", () => {
+      scanMode = "restock";
+      updateScanModeUi();
+    });
+    document.getElementById("modeConsumeBtn").addEventListener("click", () => {
+      scanMode = "consume";
+      updateScanModeUi();
+    });
+
+    document.getElementById("openScanBtn").addEventListener("click", () => {
+      scanModal.classList.add("open");
+      document.getElementById("registerBox").classList.remove("show");
+      updateScanModeUi();
+    });
+
+    async function stopCamera() {
+      if (html5QrCode && isCameraRunning) {
+        try { await html5QrCode.stop(); } catch (e) {}
+        isCameraRunning = false;
+      }
+      document.getElementById("stopCamBtn").style.display = "none";
+      document.getElementById("startCamBtn").style.display = "inline-block";
+    }
+
+    document.getElementById("closeScanBtn").addEventListener("click", async () => {
+      await stopCamera();
+      scanModal.classList.remove("open");
+    });
+
+    document.getElementById("startCamBtn").addEventListener("click", async () => {
+      const msg = document.getElementById("scanStatusMsg");
+      if (typeof Html5Qrcode === "undefined") {
+        msg.textContent = "⚠️ バーコード読取ライブラリの読み込みに失敗しました。ネット接続を確認するか下のコード入力をお使いください。";
+        return;
+      }
+      try {
+        if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+        msg.textContent = "カメラを起動しています…（初回はカメラ許可を押してください）";
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          {
+            fps: 10,
+            qrbox: { width: 250, height: 120 },
+            formatsToSupport: [
+              Html5QrcodeSupportedFormats.EAN_13,
+              Html5QrcodeSupportedFormats.EAN_8,
+              Html5QrcodeSupportedFormats.UPC_A,
+              Html5QrcodeSupportedFormats.UPC_E,
+              Html5QrcodeSupportedFormats.CODE_128,
+              Html5QrcodeSupportedFormats.QR_CODE
+            ]
+          },
+          (decodedText) => handleDetectedCode(decodedText),
+          () => {}
+        );
+        isCameraRunning = true;
+        document.getElementById("startCamBtn").style.display = "none";
+        document.getElementById("stopCamBtn").style.display = "inline-block";
+        msg.textContent = "📷 商品のバーコードを枠の中にかざしてください";
+      } catch (err) {
+        msg.textContent = "⚠️ カメラを起動できませんでした（HTTPS環境でないか、カメラ許可が必要です）。「写真から読む」または下のコード入力で試せます。";
+      }
+    });
+
+    document.getElementById("stopCamBtn").addEventListener("click", stopCamera);
+
+    document.getElementById("scanFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const msg = document.getElementById("scanStatusMsg");
+      try {
+        await stopCamera();
+        if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+        msg.textContent = "写真からバーコードを探しています…";
+        const decoded = await html5QrCode.scanFile(file, true);
+        handleDetectedCode(decoded);
+      } catch (err) {
+        msg.textContent = "⚠️ 写真からバーコードを読み取れませんでした。ピントを合わせて真上から撮るか、下の番号入力をお試しください。";
+      }
+      e.target.value = "";
+    });
+
+    document.getElementById("manualJanBtn").addEventListener("click", () => {
+      const code = document.getElementById("manualJanInput").value.trim();
+      if (!code) return;
+      handleDetectedCode(code);
+    });
+
+    document.querySelectorAll("[data-sample-jan]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const code = btn.getAttribute("data-sample-jan");
+        document.getElementById("manualJanInput").value = code;
+        handleDetectedCode(code);
+      });
+    });
+
+    async function lookupOpenFoodFacts(jan) {
+      try {
+        const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(jan)}.json`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data && data.status === 1 && data.product) {
+          return data.product.product_name_ja || data.product.product_name || null;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function handleDetectedCode(rawCode) {
+      const code = String(rawCode).trim();
+      const now = Date.now();
+      if (code === lastScanCode && now - lastScanTime < 2200) return;
+      lastScanCode = code;
+      lastScanTime = now;
+
+      if (navigator.vibrate) navigator.vibrate(60);
+
+      // If QR URL with ?buy= was scanned
+      if (code.startsWith("http") && code.includes("buy=")) {
+        try {
+          const u = new URL(code);
+          const name = u.searchParams.get("buy");
+          if (name) {
+            const target = items.find(i => i.name === name);
+            if (target) {
+              target.status = "buy";
+              target.stock = 0;
+              saveItems();
+              render();
+              showToast(`QR読取：「${name}」を買う！に追加`);
+              return;
+            }
+          }
+        } catch (e) {}
+      }
+
+      const existing = items.find(i => i.barcode === code);
+      if (existing) {
+        applyScanToItem(existing);
+        document.getElementById("registerBox").classList.remove("show");
+        return;
+      }
+
+      // Unregistered barcode -> show quick register & try Open Food Facts lookup
+      pendingJan = code;
+      const regBox = document.getElementById("registerBox");
+      document.getElementById("registerHead").textContent = `未登録バーコード：${code}`;
+      document.getElementById("registerHint").textContent = "公開データベースで商品名を検索中…（初回だけ紐づけると次から1秒で反応します）";
+
+      const sel = document.getElementById("regLinkSelect");
+      sel.innerHTML = `<option value="">-- 新しいアイテムとして登録する --</option>`;
+      items.forEach(i => {
+        const opt = document.createElement("option");
+        opt.value = i.id;
+        opt.textContent = `${i.category === "fridge" ? "🥛" : "🧻"} ${i.name}${i.barcode ? "（登録済）" : ""}`;
+        sel.appendChild(opt);
+      });
+      document.getElementById("regNewName").value = "";
+      regBox.classList.add("show");
+
+      const foundName = await lookupOpenFoodFacts(code);
+      if (pendingJan === code) {
+        if (foundName) {
+          document.getElementById("regNewName").value = foundName;
+          document.getElementById("registerHint").textContent = `✅ 公開DBでヒットしました：「${foundName}」（そのまま登録 or 既存品目に紐づけできます）`;
+        } else {
+          document.getElementById("registerHint").textContent = "公開DBに未掲載の商品でした。上の既存アイテムを選ぶか、下の名前を1回だけ入力して登録してください。";
+        }
+      }
+    }
+
+    function applyScanToItem(item) {
+      if (scanMode === "restock") {
+        item.stock = (item.stock || 0) + 1;
+        const today = daysAgoIso(0);
+        if (item.purchaseHistory[item.purchaseHistory.length - 1] !== today) {
+          item.purchaseHistory.push(today);
+          if (item.purchaseHistory.length > 10) item.purchaseHistory.shift();
+        }
+        syncAutoStatus(item);
+        const f = computeForecast(item);
+        saveItems();
+        render();
+        showToast(`🛒「${item.name}」在庫${item.stock}（次回目安 ${f.nextBuyLabel}頃）`);
+      } else {
+        item.stock = Math.max(0, (item.stock || 0) - 1);
+        syncAutoStatus(item);
+        saveItems();
+        render();
+        showToast(`📉「${item.name}」残り在庫 ${item.stock}${item.status === "buy" ? " → 買う！へ追加" : ""}`);
+      }
+    }
+
+    document.getElementById("regSaveBtn").addEventListener("click", () => {
+      if (!pendingJan) return;
+      const linkId = document.getElementById("regLinkSelect").value;
+      if (linkId) {
+        const target = items.find(i => i.id === linkId);
+        if (target) {
+          target.barcode = pendingJan;
+          applyScanToItem(target);
+          document.getElementById("registerBox").classList.remove("show");
+          pendingJan = "";
+          return;
+        }
+      }
+
+      const name = document.getElementById("regNewName").value.trim();
+      if (!name) {
+        showToast("アイテム名を入力するか既存から選んでください");
+        return;
+      }
+      const cat = document.getElementById("regCat").value;
+      const days = Math.max(1, Number(document.getElementById("regDays").value) || 14);
+      const newItem = normalizeItem({
+        id: "b_" + Date.now(),
+        name,
+        category: cat,
+        status: "ok",
+        stock: 0,
+        safetyStock: 1,
+        daysPerUnit: days,
+        barcode: pendingJan,
+        purchaseHistory: []
+      });
+      items.unshift(newItem);
+      applyScanToItem(newItem);
+      document.getElementById("registerBox").classList.remove("show");
+      pendingJan = "";
+    });
+
+    // Item Edit Modal
+    const editModal = document.getElementById("editModal");
+    function openEditModal(id) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      const f = computeForecast(item);
+      document.getElementById("editId").value = item.id;
+      document.getElementById("editName").value = item.name;
+      document.getElementById("editCat").value = item.category;
+      document.getElementById("editBarcode").value = item.barcode || "";
+      document.getElementById("editStock").value = item.stock;
+      document.getElementById("editSafety").value = item.safetyStock;
+      document.getElementById("editDaysPerUnit").value = f.daysPerUnit;
+
+      const histText = item.purchaseHistory.length > 0
+        ? `📅 最近の購入履歴（${item.purchaseHistory.length}件）：${item.purchaseHistory.slice(-5).join(" / ")}` +
+          (f.learned ? `\n→ 購入間隔の平均から「約${f.daysPerUnit}日で1個」と自動計算しています。` : "\n→ 履歴が2回以上たまると消費ペースを自動学習します。")
+        : "📅 購入履歴はまだありません。バーコードで「買った」か「＋」を押すと自動で記録されます。";
+      document.getElementById("editHistoryInfo").textContent = histText;
+
+      editModal.classList.add("open");
+    }
+
+    document.getElementById("closeEditBtn").addEventListener("click", () => editModal.classList.remove("open"));
+    document.getElementById("saveEditBtn").addEventListener("click", () => {
+      const id = document.getElementById("editId").value;
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      item.name = document.getElementById("editName").value.trim() || item.name;
+      item.category = document.getElementById("editCat").value === "daily" ? "daily" : "fridge";
+      item.barcode = document.getElementById("editBarcode").value.trim();
+      item.stock = Math.max(0, Number(document.getElementById("editStock").value) || 0);
+      item.safetyStock = Math.max(0, Number(document.getElementById("editSafety").value) || 0);
+      item.daysPerUnit = Math.max(1, Number(document.getElementById("editDaysPerUnit").value) || 7);
+      syncAutoStatus(item);
+      saveItems();
+      editModal.classList.remove("open");
+      showToast(`「${item.name}」の設定を保存しました`);
+      render();
+    });
+
+    document.getElementById("deleteEditBtn").addEventListener("click", () => {
+      const id = document.getElementById("editId").value;
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      if (!window.confirm(`「${item.name}」を削除しますか？`)) return;
+      items = items.filter(i => i.id !== id);
+      selectedPrintIds.delete(id);
+      saveItems();
+      editModal.classList.remove("open");
+      showToast(`「${item.name}」を削除しました`);
+      render();
+    });
+
+    // Print helpers (kept from v1)
+    function makeQrSvg(text) {
+      if (typeof qrcode === "undefined") return `<div style="font-size:8pt;color:#999;">QR読込中</div>`;
+      const qr = qrcode(0, "M");
+      qr.addData(text);
+      qr.make();
+      return qr.createSvgTag({ scalable: true, margin: 0 });
+    }
+
+    function getBaseUrl() {
+      const input = document.getElementById("baseUrlInput");
+      let val = input.value.trim();
+      if (!val) {
+        val = window.location.protocol.startsWith("http")
+          ? window.location.origin + window.location.pathname
+          : "https://haru-tamago.github.io/ouchi-stock/";
+        input.value = val;
+      }
+      return val;
+    }
+
+    function buildCardUrl(item) {
+      const base = getBaseUrl();
+      const mode = document.querySelector('input[name="qrMode"]:checked').value;
+      if (mode === "plain") return base;
+      const sep = base.includes("?") ? "&" : "?";
+      return `${base}${sep}buy=${encodeURIComponent(item.name)}`;
+    }
+
+    function renderPrintTab() {
+      getBaseUrl();
+      const grid = document.getElementById("printCheckGrid");
+      grid.innerHTML = "";
+      items.forEach(item => {
+        const label = document.createElement("label");
+        label.className = "check-item";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = selectedPrintIds.has(item.id);
+        cb.addEventListener("change", () => {
+          if (cb.checked) selectedPrintIds.add(item.id);
+          else selectedPrintIds.delete(item.id);
+          renderPrintSheet();
+        });
+        const span = document.createElement("span");
+        span.textContent = `${item.category === "fridge" ? "🥛" : "🧻"} ${item.name}`;
+        label.append(cb, span);
+        grid.appendChild(label);
+      });
+      renderPrintSheet();
+    }
+
+    function renderPrintSheet() {
+      const sheet = document.getElementById("printSheet");
+      sheet.innerHTML = "";
+      const layout = document.getElementById("cardLayoutSelect").value;
+      if (layout === "master") {
+        const qrSvg = makeQrSvg(getBaseUrl());
+        const pair = document.createElement("div");
+        pair.className = "card-pair";
+        pair.innerHTML = `
+          <div class="biz-card card-front">
+            <div class="tape-guide-top">マグネット貼付エリア(10mm)</div>
+            <div class="badge-ok">在庫OK</div>
+            <div class="card-title">おうち<br />ストック</div>
+            <div class="card-hint">切れたら裏返す ↻</div>
+            <div class="tape-guide-bottom">マグネット貼付エリア(10mm)</div>
+          </div>
+          <div class="biz-card card-back">
+            <div class="tape-guide-top">マグネット貼付エリア(10mm)</div>
+            <div class="badge-buy">買うものあり！</div>
+            <div class="card-title">おうちストック</div>
+            <div class="qr-box">${qrSvg}</div>
+            <div class="card-hint">スマホで開いてチェック</div>
+            <div class="tape-guide-bottom">マグネット貼付エリア(10mm)</div>
+          </div>`;
+        sheet.appendChild(pair);
+        return;
+      }
+      const chosen = items.filter(i => selectedPrintIds.has(i.id));
+      if (chosen.length === 0) {
+        sheet.innerHTML = `<div class="empty-msg" style="width:100%;">印刷するアイテムを1つ以上選んでください。</div>`;
+        return;
+      }
+      chosen.forEach(item => {
+        const qrSvg = makeQrSvg(buildCardUrl(item));
+        if (layout === "reversible") {
+          const pair = document.createElement("div");
+          pair.className = "card-pair";
+          pair.innerHTML = `
+            <div class="biz-card card-front">
+              <div class="tape-guide-top">マグネット貼付エリア(10mm)</div>
+              <div class="badge-ok">ある</div>
+              <div class="card-title"></div>
+              <div class="card-hint">切れたら裏返す ↻</div>
+              <div class="tape-guide-bottom">マグネット貼付エリア(10mm)</div>
+            </div>
+            <div class="biz-card card-back">
+              <div class="tape-guide-top">マグネット貼付エリア(10mm)</div>
+              <div class="badge-buy">買う！</div>
+              <div class="card-title"></div>
+              <div class="qr-box">${qrSvg}</div>
+              <div class="card-hint">スマホでピッと追加</div>
+              <div class="tape-guide-bottom">マグネット貼付エリア(10mm)</div>
+            </div>`;
+          pair.querySelector(".card-front .card-title").textContent = item.name;
+          pair.querySelector(".card-back .card-title").textContent = item.name;
+          sheet.appendChild(pair);
+        } else {
+          const card = document.createElement("div");
+          card.className = "biz-card single-card card-trap";
+          card.innerHTML = `
+            <div>
+              <div class="hole-guide"></div>
+              <div class="badge-trap">ラスト1個！</div>
+            </div>
+            <div class="card-title"></div>
+            <div class="qr-box">${qrSvg}</div>
+            <div class="card-hint">切れたらカメラでピッ！</div>`;
+          card.querySelector(".card-title").textContent = item.name;
+          sheet.appendChild(card);
+        }
+      });
+    }
+
+    function render() {
+      document.getElementById("shopCycleSelect").value = String(shopCycleDays);
+
+      const buyItems = items.filter(i => i.status === "buy" || computeForecast(i).recommendedQty > 0);
+      const urgentBuy = items.filter(i => i.status === "buy");
+      const predictedOnly = buyItems.filter(i => i.status !== "buy");
+
+      document.getElementById("headerBuyBtn").textContent = `🛒 ${buyItems.length}`;
+      const badge = document.getElementById("buyBadge");
+      badge.textContent = buyItems.length;
+      badge.style.display = buyItems.length > 0 ? "inline-block" : "none";
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === currentTab);
+      });
+
+      document.getElementById("cycleBar").style.display = currentTab === "print" ? "none" : "flex";
+      document.getElementById("listView").style.display = (currentTab === "fridge" || currentTab === "daily") ? "block" : "none";
+      document.getElementById("buyView").style.display = currentTab === "buy" ? "block" : "none";
+      document.getElementById("printView").style.display = currentTab === "print" ? "block" : "none";
+
+      if (currentTab === "fridge" || currentTab === "daily") {
+        document.getElementById("addInput").placeholder = currentTab === "fridge"
+          ? "冷蔵庫のアイテムを追加（例：チーズ）"
+          : "日用品を追加（例：ハンドソープ）";
+
+        const container = document.getElementById("itemList");
+        container.innerHTML = "";
+        const filtered = items.filter(i => i.category === currentTab);
+        if (filtered.length === 0) {
+          container.innerHTML = `<div class="empty-msg">まだアイテムがありません。上から追加するか「📷 ピッと読取」で登録できます。</div>`;
+        } else {
+          filtered.forEach(item => container.appendChild(createItemCard(item, false, false)));
+        }
+      } else if (currentTab === "buy") {
+        const container = document.getElementById("buyListContainer");
+        container.innerHTML = "";
+
+        if (buyItems.length === 0) {
+          container.innerHTML = `<div class="empty-msg">今すぐ買い足すものはありません 🎉</div>`;
+        } else {
+          if (urgentBuy.length > 0) {
+            const l1 = document.createElement("div");
+            l1.className = "section-label";
+            l1.textContent = `🔴 買う！（${urgentBuy.length}件）`;
+            container.appendChild(l1);
+            const list1 = document.createElement("div");
+            list1.className = "item-list";
+            urgentBuy.forEach(item => list1.appendChild(createItemCard(item, true, true)));
+            container.appendChild(list1);
+          }
+          if (predictedOnly.length > 0) {
+            const l2 = document.createElement("div");
+            l2.className = "section-label";
+            l2.textContent = `🟡 次の買い出しまでに切れる予測（${predictedOnly.length}件）`;
+            container.appendChild(l2);
+            const list2 = document.createElement("div");
+            list2.className = "item-list";
+            predictedOnly.forEach(item => list2.appendChild(createItemCard(item, true, true)));
+            container.appendChild(list2);
+          }
+        }
+      } else if (currentTab === "print") {
+        renderPrintTab();
+      }
+    }
+
+    // Events
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentTab = btn.dataset.tab;
+        render();
+      });
+    });
+
+    document.getElementById("headerBuyBtn").addEventListener("click", () => {
+      currentTab = "buy";
+      render();
+    });
+
+    document.getElementById("shopCycleSelect").addEventListener("change", (e) => {
+      shopCycleDays = Number(e.target.value) || 7;
+      localStorage.setItem(CYCLE_KEY, String(shopCycleDays));
+      render();
+      showToast(`次の買い出しまで「${shopCycleDays}日」で再計算しました`);
+    });
+
+    document.getElementById("addForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const input = document.getElementById("addInput");
+      const name = input.value.trim();
+      if (!name) return;
+      items.unshift(normalizeItem({
+        id: "u_" + Date.now(),
+        name,
+        category: currentTab === "daily" ? "daily" : "fridge",
+        status: "ok",
+        stock: 1
+      }));
+      saveItems();
+      input.value = "";
+      showToast(`「${name}」を追加しました`);
+      render();
+    });
+
+    document.getElementById("copyBuyBtn").addEventListener("click", async () => {
+      const buyItems = items.filter(i => i.status === "buy" || computeForecast(i).recommendedQty > 0);
+      if (buyItems.length === 0) {
+        showToast("買うものリストは空です");
+        return;
+      }
+      const lines = [`【買い物メモ（${shopCycleDays}日分予測）】`];
+      const f = buyItems.filter(i => i.category === "fridge");
+      const d = buyItems.filter(i => i.category === "daily");
+      if (f.length > 0) {
+        lines.push("■ 冷蔵庫");
+        f.forEach(i => {
+          const qty = Math.max(1, computeForecast(i).recommendedQty);
+          lines.push(`・${i.name} × ${qty}`);
+        });
+      }
+      if (d.length > 0) {
+        lines.push("■ 日用品");
+        d.forEach(i => {
+          const qty = Math.max(1, computeForecast(i).recommendedQty);
+          lines.push(`・${i.name} × ${qty}`);
+        });
+      }
+      const text = lines.join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("推奨数つき買い物メモをコピーしました！");
+      } catch (e) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("推奨数つき買い物メモをコピーしました！");
+      }
+    });
+
+    document.getElementById("resetBuyBtn").addEventListener("click", () => {
+      const buyItems = items.filter(i => i.status === "buy" || computeForecast(i).recommendedQty > 0);
+      if (buyItems.length === 0) {
+        showToast("買うものはありません");
+        return;
+      }
+      if (!window.confirm(`${buyItems.length}件を「買った（推奨数を補充＋今日を履歴記録）」にしますか？`)) return;
+      const today = daysAgoIso(0);
+      buyItems.forEach(i => {
+        const qty = Math.max(1, computeForecast(i).recommendedQty);
+        i.stock = (i.stock || 0) + qty;
+        if (i.purchaseHistory[i.purchaseHistory.length - 1] !== today) {
+          i.purchaseHistory.push(today);
+          if (i.purchaseHistory.length > 10) i.purchaseHistory.shift();
+        }
+        syncAutoStatus(i);
+      });
+      saveItems();
+      showToast("在庫を補充し、購入履歴を記録しました！");
+      render();
+    });
+
+    document.getElementById("loadDemoBtn").addEventListener("click", () => {
+      if (!window.confirm("購入履歴入りのデモデータを読み込みますか？（現在のデータは上書きされます）")) return;
+      items = buildDemoItems().map(normalizeItem);
+      saveItems();
+      currentTab = "buy";
+      showToast("デモデータを読み込みました！");
+      render();
+    });
+
+    document.getElementById("resetDefaultBtn").addEventListener("click", () => {
+      if (!window.confirm("初期アイテムに戻しますか？")) return;
+      items = DEFAULT_ITEMS.map(normalizeItem);
+      saveItems();
+      showToast("初期状態に戻しました");
+      render();
+    });
+
+    // Print controls
+    document.getElementById("baseUrlInput").addEventListener("input", renderPrintSheet);
+    document.querySelectorAll('input[name="qrMode"]').forEach(r => r.addEventListener("change", renderPrintSheet));
+    document.getElementById("cardLayoutSelect").addEventListener("change", renderPrintSheet);
+    document.getElementById("selAllBtn").addEventListener("click", () => { selectedPrintIds = new Set(items.map(i => i.id)); renderPrintTab(); });
+    document.getElementById("selFridgeBtn").addEventListener("click", () => { selectedPrintIds = new Set(items.filter(i => i.category === "fridge").map(i => i.id)); renderPrintTab(); });
+    document.getElementById("selDailyBtn").addEventListener("click", () => { selectedPrintIds = new Set(items.filter(i => i.category === "daily").map(i => i.id)); renderPrintTab(); });
+    document.getElementById("selClearBtn").addEventListener("click", () => { selectedPrintIds.clear(); renderPrintTab(); });
+    document.getElementById("printNowBtn").addEventListener("click", () => window.print());
+
+    // Init
+    handleQueryParam();
+    render();
+  </script>
+</body>
+</html>
