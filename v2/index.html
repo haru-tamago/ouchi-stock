@@ -666,6 +666,51 @@
       display: block;
     }
 
+    .scan-hit-banner {
+      display: none;
+      background: #1b6e44;
+      color: #fff;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 800;
+      animation: popFlash 0.35s ease;
+    }
+
+    .scan-hit-banner.show {
+      display: block;
+    }
+
+    @keyframes popFlash {
+      0% { transform: scale(0.95); background: #2ecc71; }
+      100% { transform: scale(1); background: #1b6e44; }
+    }
+
+    .quick-chip-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 0 10px;
+    }
+
+    .quick-chip {
+      border: 1.5px solid #9cc8b7;
+      background: #fff;
+      color: var(--deep);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .quick-chip:active {
+      background: var(--deep);
+      color: #fff;
+    }
+
     .history-list {
       margin-top: 8px;
       font-size: 12px;
@@ -1009,6 +1054,11 @@
         <button class="mode-btn use-mode" id="modeConsumeBtn" type="button">📉 使い切った（−1）</button>
       </div>
 
+      <div class="scan-hit-banner" id="scanHitBanner">
+        <div id="scanHitText">✅ 読み取りました！</div>
+        <button class="undo-btn" id="resumeScanBtn" type="button" style="margin-top:8px; padding:6px 14px; font-size:12.5px;">📷 次の商品を読み取る</button>
+      </div>
+
       <div id="reader"></div>
 
       <div style="display:flex; gap:6px; margin-bottom:8px;">
@@ -1038,11 +1088,15 @@
       <!-- Unregistered barcode quick-register -->
       <div class="scan-result-box" id="registerBox">
         <div style="font-size:13px; font-weight:800; color:var(--deep); margin-bottom:6px;" id="registerHead"></div>
+        <div style="font-size:13px; font-weight:800; color:var(--deep); margin-bottom:4px;" id="registerHead"></div>
         <div style="font-size:11.5px; color:#4f4640; margin-bottom:8px;" id="registerHint"></div>
 
         <label class="field-label" for="regLinkSelect">既存アイテムに紐づける（または下の名前で新規登録）</label>
         <select class="select-input" id="regLinkSelect" style="margin-bottom:6px;"></select>
+        <label class="field-label" style="margin-top:4px;">既存アイテムに 1タップで紐づけて反映</label>
+        <div class="quick-chip-grid" id="regQuickChips"></div>
 
+        <label class="field-label" for="regNewName">または新しい名前で登録</label>
         <input class="text-input" id="regNewName" type="text" placeholder="新規アイテム名（例：キュキュット詰替）" style="margin-bottom:6px;" />
         <div class="grid-2" style="margin-bottom:8px;">
           <select class="select-input" id="regCat">
@@ -1052,6 +1106,7 @@
           <input class="text-input" id="regDays" type="number" min="1" max="180" value="14" placeholder="何日で1個？" />
         </div>
         <button class="primary-btn" id="regSaveBtn" type="button" style="width:100%;">このバーコードを登録して反映</button>
+        <button class="primary-btn" id="regSaveBtn" type="button" style="width:100%;">新しい名前で登録して反映</button>
       </div>
     </div>
   </div>
@@ -1161,9 +1216,46 @@
     let scanMode = "restock"; // "restock" | "consume"
     let html5QrCode = null;
     let isCameraRunning = false;
+    let isScanPaused = false;
     let pendingJan = "";
     let lastScanCode = "";
     let lastScanTime = 0;
+
+    function playBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(1480, ctx.currentTime);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.15);
+      } catch (e) {}
+    }
+
+    function pauseScannerForFeedback(message) {
+      isScanPaused = true;
+      if (html5QrCode && isCameraRunning) {
+        try { html5QrCode.pause(true); } catch (e) {}
+      }
+      document.getElementById("scanHitText").textContent = message;
+      document.getElementById("scanHitBanner").classList.add("show");
+    }
+
+    document.getElementById("resumeScanBtn").addEventListener("click", () => {
+      document.getElementById("scanHitBanner").classList.remove("show");
+      isScanPaused = false;
+      lastScanCode = "";
+      if (html5QrCode && isCameraRunning) {
+        try { html5QrCode.resume(); } catch (e) {}
+      }
+    });
 
     function normalizeItem(raw) {
       return {
@@ -1471,6 +1563,8 @@
     document.getElementById("openScanBtn").addEventListener("click", () => {
       scanModal.classList.add("open");
       document.getElementById("registerBox").classList.remove("show");
+      document.getElementById("scanHitBanner").classList.remove("show");
+      isScanPaused = false;
       updateScanModeUi();
     });
 
@@ -1479,6 +1573,8 @@
         try { await html5QrCode.stop(); } catch (e) {}
         isCameraRunning = false;
       }
+      isScanPaused = false;
+      document.getElementById("scanHitBanner").classList.remove("show");
       document.getElementById("stopCamBtn").style.display = "none";
       document.getElementById("startCamBtn").style.display = "inline-block";
     }
@@ -1568,12 +1664,14 @@
     }
 
     async function handleDetectedCode(rawCode) {
+      if (isScanPaused) return;
       const code = String(rawCode).trim();
       const now = Date.now();
       if (code === lastScanCode && now - lastScanTime < 2200) return;
       lastScanCode = code;
       lastScanTime = now;
 
+      playBeep();
       if (navigator.vibrate) navigator.vibrate(60);
 
       // If QR URL with ?buy= was scanned
@@ -1589,6 +1687,7 @@
               saveItems();
               render();
               showToast(`QR読取：「${name}」を買う！に追加`);
+              pauseScannerForFeedback(`✅ QR読取：「${name}」を買う！に追加しました`);
               return;
             }
           }
@@ -1598,23 +1697,46 @@
       const existing = items.find(i => i.barcode === code);
       if (existing) {
         applyScanToItem(existing);
+        const msg = applyScanToItem(existing);
         document.getElementById("registerBox").classList.remove("show");
+        pauseScannerForFeedback(`✅ ${msg}`);
         return;
       }
 
       // Unregistered barcode -> show quick register & try Open Food Facts lookup
+      // Unregistered barcode -> pause camera & show 1-tap quick chips + Open Food Facts lookup
+      isScanPaused = true;
+      if (html5QrCode && isCameraRunning) {
+        try { html5QrCode.pause(true); } catch (e) {}
+      }
       pendingJan = code;
       const regBox = document.getElementById("registerBox");
       document.getElementById("registerHead").textContent = `未登録バーコード：${code}`;
       document.getElementById("registerHint").textContent = "公開データベースで商品名を検索中…（初回だけ紐づけると次から1秒で反応します）";
+      document.getElementById("registerHead").textContent = `📷 読み取り成功（未登録：${code}）`;
+      document.getElementById("registerHint").textContent = "公開DBで商品名を検索中… 下のボタンなら1タップで紐づけできます";
 
       const sel = document.getElementById("regLinkSelect");
       sel.innerHTML = `<option value="">-- 新しいアイテムとして登録する --</option>`;
+      const chips = document.getElementById("regQuickChips");
+      chips.innerHTML = "";
       items.forEach(i => {
         const opt = document.createElement("option");
         opt.value = i.id;
         opt.textContent = `${i.category === "fridge" ? "🥛" : "🧻"} ${i.name}${i.barcode ? "（登録済）" : ""}`;
         sel.appendChild(opt);
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "quick-chip";
+        b.textContent = `${i.category === "fridge" ? "🥛" : "🧻"} ${i.name}`;
+        b.addEventListener("click", () => {
+          i.barcode = pendingJan;
+          const msg = applyScanToItem(i);
+          regBox.classList.remove("show");
+          pendingJan = "";
+          pauseScannerForFeedback(`✅ 登録＆反映：${msg}`);
+        });
+        chips.appendChild(b);
       });
       document.getElementById("regNewName").value = "";
       regBox.classList.add("show");
@@ -1624,8 +1746,10 @@
         if (foundName) {
           document.getElementById("regNewName").value = foundName;
           document.getElementById("registerHint").textContent = `✅ 公開DBでヒットしました：「${foundName}」（そのまま登録 or 既存品目に紐づけできます）`;
+          document.getElementById("registerHint").textContent = `✅ 公開DBでヒット：「${foundName}」（下のボタンでそのまま登録 or 既存を1タップ）`;
         } else {
           document.getElementById("registerHint").textContent = "公開DBに未掲載の商品でした。上の既存アイテムを選ぶか、下の名前を1回だけ入力して登録してください。";
+          document.getElementById("registerHint").textContent = "公開DBに未掲載でした。既存品目を1タップするか、下の名前を1回だけ入力してください。";
         }
       }
     }
@@ -1643,12 +1767,18 @@
         saveItems();
         render();
         showToast(`🛒「${item.name}」在庫${item.stock}（次回目安 ${f.nextBuyLabel}頃）`);
+        const msg = `🛒「${item.name}」在庫${item.stock}（次回目安 ${f.nextBuyLabel}頃）`;
+        showToast(msg);
+        return msg;
       } else {
         item.stock = Math.max(0, (item.stock || 0) - 1);
         syncAutoStatus(item);
         saveItems();
         render();
         showToast(`📉「${item.name}」残り在庫 ${item.stock}${item.status === "buy" ? " → 買う！へ追加" : ""}`);
+        const msg = `📉「${item.name}」残り在庫 ${item.stock}${item.status === "buy" ? " → 買う！へ追加" : ""}`;
+        showToast(msg);
+        return msg;
       }
     }
 
@@ -1669,6 +1799,7 @@
       const name = document.getElementById("regNewName").value.trim();
       if (!name) {
         showToast("アイテム名を入力するか既存から選んでください");
+        showToast("アイテム名を入力するか上のボタンをタップしてください");
         return;
       }
       const cat = document.getElementById("regCat").value;
@@ -1686,8 +1817,10 @@
       });
       items.unshift(newItem);
       applyScanToItem(newItem);
+      const msg = applyScanToItem(newItem);
       document.getElementById("registerBox").classList.remove("show");
       pendingJan = "";
+      pauseScannerForFeedback(`✅ 新規登録＆反映：${msg}`);
     });
 
     // Item Edit Modal
